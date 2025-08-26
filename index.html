@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lamumu Catching Hearts</title>
+  <!-- Cute fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Cute+Font&family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --w: 420px; /* game width */
+      --h: 480px; /* game height */
+    }
+    *{box-sizing: border-box}
+    body{margin:0; display:flex; align-items:center; justify-content:center; min-height:100vh; background:#fff5f7; font-family:"Vazirmatn", system-ui;}
+    .wrap{display:flex; flex-direction:column; align-items:center; gap:12px}
+    .game{
+      width:var(--w); height:var(--h); position:relative; overflow:hidden; border-radius:20px;
+      background: linear-gradient(#e0f2ff, #f1f5ff);
+      box-shadow:0 10px 30px rgba(0,0,0,.08);
+      touch-action:manipulation;
+    }
+    .hud{position:absolute; top:8px; left:0; width:100%; padding:0 10px; display:flex; justify-content:space-between; font-weight:700}
+    .hud span{background:#ffffffb8; padding:4px 10px; border-radius:14px; font-family:"Cute Font", cursive; font-size:22px}
+    .cow{position:absolute; bottom:8px; width:160px; height:160px; transform:translateX(-50%); user-select:none;}
+    .heart{position:absolute; font-size:28px; pointer-events:none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.15));}
+
+    .panel{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.85); backdrop-filter: blur(4px);}
+    .card{width:85%; max-width:360px; background:#fff; border-radius:22px; box-shadow:0 12px 30px rgba(0,0,0,.12); padding:18px; text-align:center}
+    .title{font-family:"Cute Font", cursive; font-size:40px; margin:6px 0 12px; color:#e11d48}
+    .field{display:flex; gap:8px}
+    input[type="text"]{flex:1; border:2px solid #fbcfe8; border-radius:14px; padding:10px 12px; font-size:16px}
+    button{border:0; border-radius:16px; padding:10px 16px; font-weight:700; cursor:pointer}
+    .btn-pink{background:#f472b6; color:#fff}
+    .controls{display:flex; gap:10px}
+    .pad{display:flex; gap:8px}
+    .pad button{width:70px}
+
+    .result img{width:240px; height:240px; object-fit:contain; border-radius:20px}
+    .hint{font-size:12px; color:#6b7280; margin-top:8px}
+
+    @media (max-width:460px){:root{--w: 94vw; --h: 75vh} .cow{width:34vw; height:34vw}}
+  </style>
+</head>
+<body>
+  <!--
+
+  <div class="wrap">
+    <div id="game" class="game" aria-label="Lamumu Catching Hearts">
+      <div class="hud"><span id="hud-name">—</span><span id="hud-score">score: 0</span><span id="hud-time">30s</span></div>
+
+      <!-- Start panel -->
+      <div id="panel-start" class="panel">
+        <div class="card">
+          <div class="title">Lamumu 💖 Catching Hearts</div>
+          <div class="field" style="margin-bottom:10px">
+            <input id="nameInput" type="text" placeholder="Write your name" />
+            <button class="btn-pink" id="btnStart">start</button>
+          </div>
+          <div class="controls" style="justify-content:center; margin-top:6px">
+            <div class="pad">
+              <button id="btnLeft">◀︎</button>
+              <button id="btnRight">▶︎</button>
+            </div>
+          </div>
+          <div class="hint">Move with the ◀ ▶ keys on your keyboard or the buttons.
+ Game time is 30 seconds; 
+collect at least 20 hearts to win!</div>
+        </div>
+      </div>
+
+      <!-- Result panels -->
+      <div id="panel-win" class="panel" style="display:none">
+        <div class="card result">
+          <div class="title" style="color:#16a34a">You Win 🎉</div>
+          <img id="imgWin" alt="Win" />
+          <div style="margin-top:8px; font-weight:700">Score: <span id="scoreWin">0</span></div>
+          <button class="btn-pink" id="btnReplay1" style="margin-top:10px">Play again</button>
+        </div>
+      </div>
+
+      <div id="panel-lose" class="panel" style="display:none">
+        <div class="card result">
+          <div class="title" style="color:#b91c1c">You Lose 💔</div>
+          <img id="imgLose" alt="Lose" />
+          <div style="margin-top:8px; font-weight:700">Score: <span id="scoreLose">0</span></div>
+          <button class="btn-pink" id="btnReplay2" style="margin-top:10px">Play again</button>
+        </div>
+      </div>
+
+      <!-- Cow sprite -->
+      <img id="cow" class="cow" alt="cow" draggable="false" />
+    </div>
+  </div>
+
+  <script>
+  // ======== تنظیم آدرس تصاویر ========
+  //  (فایل‌های محلی کنار HTML):
+  let cowSrc  = 'cow.png';
+  let winSrc  = 'win.png';
+  let loseSrc = 'lose.png';
+
+
+  // cowSrc = 'https://i.imgur.com/XXXXXXX.png';
+  // winSrc = 'https://i.imgur.com/XXXXXXX.png';
+  // loseSrc = 'https://i.imgur.com/XXXXXXX.png';
+
+  // ======== منطق بازی ========
+  const W = () => document.querySelector(':root').style.getPropertyValue('--w');
+  const H = () => document.querySelector(':root').style.getPropertyValue('--h');
+  const gameEl = document.getElementById('game');
+  const cowEl  = document.getElementById('cow');
+  const hudName = document.getElementById('hud-name');
+  const hudScore = document.getElementById('hud-score');
+  const hudTime = document.getElementById('hud-time');
+  const panelStart = document.getElementById('panel-start');
+  const panelWin   = document.getElementById('panel-win');
+  const panelLose  = document.getElementById('panel-lose');
+  const imgWin = document.getElementById('imgWin');
+  const imgLose = document.getElementById('imgLose');
+  const scoreWin = document.getElementById('scoreWin');
+  const scoreLose = document.getElementById('scoreLose');
+
+  const nameInput = document.getElementById('nameInput');
+  const btnStart = document.getElementById('btnStart');
+  const btnLeft = document.getElementById('btnLeft');
+  const btnRight = document.getElementById('btnRight');
+  const btnReplay1 = document.getElementById('btnReplay1');
+  const btnReplay2 = document.getElementById('btnReplay2');
+
+  const GAME_TIME = 30; // seconds
+  const NEED_SCORE = 20; // for win
+
+  let state = 'start';
+  let score = 0;
+  let timeLeft = GAME_TIME;
+  let hearts = []; // {id,x,y,vy}
+  let cowX = 210; // center x (px)
+  let cowW = 160; // sprite width
+  let cowH = 160; // sprite height
+  let lastSpawn = 0;
+  let rafId = null;
+
+  // preload images
+  cowEl.src = cowSrc;
+  imgWin.src = winSrc;
+  imgLose.src = loseSrc;
+
+  function reset() {
+    score = 0; timeLeft = GAME_TIME; hearts = []; cowX = parseInt(getComputedStyle(gameEl).width)/2; lastSpawn = 0;
+    hudScore.textContent = 'score: 0'; hudTime.textContent = GAME_TIME+'s';
+    cowEl.style.left = cowX + 'px';
+  }
+
+  function startGame() {
+    if (!nameInput.value.trim()) return;
+    hudName.textContent = nameInput.value.trim();
+    panelStart.style.display = 'none';
+    panelWin.style.display = 'none';
+    panelLose.style.display = 'none';
+    reset();
+    state = 'playing';
+    const startTime = performance.now();
+
+    function loop(t){
+      if (state !== 'playing') return;
+      const dt = 16; // ~60fps
+
+      // spawn every ~900ms
+      if (t - lastSpawn > 900){
+        lastSpawn = t;
+        hearts.push({ id: t+Math.random(), x: Math.random()*(gameEl.clientWidth-28), y: -30, vy: 2 + Math.random()*2 });
+      }
+
+      // update hearts
+      for (let i=hearts.length-1; i>=0; i--){
+        const h = hearts[i];
+        h.y += h.vy* (dt/16);
+        // collision with cow (simple AABB)
+        const cowLeft = cowX - cowW/2;
+        const cowRight = cowX + cowW/2;
+        const cowTop = gameEl.clientHeight - 8 - cowH; // bottom padding 8
+        if (h.y > cowTop && h.y < cowTop + cowH){
+          const heartCenter = h.x + 14; // ~half font size
+          if (heartCenter > cowLeft && heartCenter < cowRight){
+            hearts.splice(i,1);
+            score++; hudScore.textContent = 'Score: ' + score;
+            continue;
+          }
+        }
+        // remove if fell out
+        if (h.y > gameEl.clientHeight + 40) hearts.splice(i,1);
+      }
+
+      // draw hearts (DOM)
+      renderHearts();
+
+      // timer
+      const elapsed = Math.floor((t - startTime)/1000);
+      timeLeft = Math.max(0, GAME_TIME - elapsed);
+      hudTime.textContent = timeLeft + 's';
+
+      if (timeLeft <= 0){
+        finish();
+        return;
+      }
+
+      rafId = requestAnimationFrame(loop);
+    }
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function finish(){
+    state = (score >= NEED_SCORE) ? 'win' : 'lose';
+    if (rafId) cancelAnimationFrame(rafId);
+    // clear hearts from DOM
+    document.querySelectorAll('.heart').forEach(n=>n.remove());
+
+    if (state==='win'){
+      scoreWin.textContent = score;
+      panelWin.style.display = 'flex';
+    } else {
+      scoreLose.textContent = score;
+      panelLose.style.display = 'flex';
+    }
+  }
+
+  function renderHearts(){
+    // simple: remove all and re-add (ok for small counts)
+    document.querySelectorAll('.heart').forEach(n=>n.remove());
+    for (const h of hearts){
+      const el = document.createElement('div');
+      el.className = 'heart';
+      el.textContent = '❤️';
+      el.style.left = h.x + 'px';
+      el.style.top = h.y + 'px';
+      gameEl.appendChild(el);
+    }
+  }
+
+  // movement
+  function move(dx){
+    cowX = Math.max(cowW/2, Math.min(gameEl.clientWidth - cowW/2, cowX + dx));
+    cowEl.style.left = cowX + 'px';
+  }
+
+  window.addEventListener('keydown', (e)=>{
+    if (e.key === 'ArrowLeft') move(-30);
+    if (e.key === 'ArrowRight') move(30);
+  });
+  btnLeft.addEventListener('click', ()=> move(-30));
+  btnRight.addEventListener('click', ()=> move(30));
+
+  btnStart.addEventListener('click', startGame);
+  btnReplay1.addEventListener('click', ()=>{ panelWin.style.display='none'; panelStart.style.display='flex'; state='start'; });
+  btnReplay2.addEventListener('click', ()=>{ panelLose.style.display='none'; panelStart.style.display='flex'; state='start'; });
+
+  // set initial cow position & sizes
+  cowEl.onload = ()=>{ /* if your cow image has extra whitespace it's okay */ };
+  cowEl.width = cowW; cowEl.height = cowH; cowEl.style.left = cowX + 'px';
+
+  // fallback if an image fails to load
+  cowEl.onerror = ()=>{ cowEl.src = cowSrc; };
+  imgWin.onerror = ()=>{ imgWin.src = winSrc; };
+  imgLose.onerror = ()=>{ imgLose.src = loseSrc; };
+  </script>
+</body>
+</html>
